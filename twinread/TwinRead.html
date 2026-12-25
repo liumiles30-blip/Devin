@@ -1,0 +1,520 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>双读 · 商品表预检 / TwinRead</title>
+<style>
+:root{--ink:#16293c;--muted:#586b7d;--edge:#dae3e8;--accent:#056b61;--soft:#e7f5f0;--paper:#fff;--mono:Consolas,"SFMono-Regular","Microsoft YaHei",monospace;--radius:14px}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f8;color:var(--ink);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+button,select{font:inherit;color:inherit}button,select,summary{cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-weight:600;line-height:1.3;white-space:nowrap;border:1px solid #c4d1d9;background:white;border-radius:8px;padding:10px 15px;transition:background .15s,border-color .15s}
+button:enabled:hover,select:enabled:hover{border-color:#5b948b;background:#f0faf7}button.primary{background:var(--accent);border-color:var(--accent);color:white}button.primary:enabled:hover{background:#054f49}button.text{border:0;background:none;color:var(--muted);padding-inline:7px}
+button:disabled,select:disabled{cursor:default;opacity:.6}button:focus-visible,summary:focus-visible,select:focus-visible,.scroll:focus-visible{outline:3px solid #3c998c;outline-offset:3px}
+[hidden]{display:none!important}svg{display:block;flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+h1,h2,p,fieldset,pre{margin:0}h1{font-size:29px;line-height:1.3;letter-spacing:.01em;font-weight:700}h2,summary{font-size:17px;font-weight:650}
+.wrap{max-width:1180px;margin:auto;width:calc(100% - 72px)}header{background:var(--paper);border-bottom:1px solid var(--edge)}
+.bar,.row,.top,.actions,.file,.fileName,.choice,.result,.title,.foot,.pager{display:flex;align-items:center;gap:12px}.bar,.top,.file,.title,.foot,.pager{justify-content:space-between}.bar{height:66px}
+.brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:750}.brand b{font-family:Arial,sans-serif;font-weight:650;color:#536678;font-size:16px;letter-spacing:-.3px}.brand svg{width:35px;height:35px}
+.privacy{display:flex;align-items:center;gap:6px;color:var(--accent);font-weight:500;font-size:13px}.privacy svg{width:16px;height:16px}
+.help{border-left:1px solid var(--edge);margin-left:5px;padding-left:13px}main{padding:28px 0 0}.top{margin-bottom:21px}.top p{margin-top:5px;color:var(--muted)}
+.panel{background:var(--paper);border:1px solid var(--edge);border-radius:var(--radius);box-shadow:0 2px 4px #253f5010;overflow:hidden}
+.setup{display:grid;grid-template-columns:minmax(320px,1.4fr) minmax(260px,1fr) minmax(155px,.72fr);gap:24px;padding:19px 22px;align-items:center}
+.file{border-right:1px solid var(--edge);padding-right:24px;min-width:0}.fileName{min-width:0}.badgeIcon{border-radius:10px;background:var(--soft);color:var(--accent);height:44px;width:42px;display:grid;place-items:center;flex:none}.badgeIcon svg{width:24px;height:24px}
+.fileInfo{min-width:0}.fileInfo .row{gap:6px}.fileInfo strong,.field{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.fileInfo strong{display:block;font-size:15px}.example{color:#3d548e;background:#ecf1fe;padding:1px 6px;border-radius:4px;white-space:nowrap;font-size:12px}
+.meta{font-size:12px;color:var(--muted);margin-top:4px}.actions{gap:8px;flex:none}.actions button{font-size:13px;padding:10px 12px}.actions svg{width:16px;height:16px}
+label,legend{font-size:13px;font-weight:600;padding:0;display:block;margin-bottom:7px}fieldset{padding:0;border:0;min-width:0}.choice{background:#eff3f5;border:1px solid #e1e8ec;border-radius:9px;padding:3px;gap:3px}.choice button{border:1px solid transparent;background:none;border-radius:6px;font-size:13px;padding:7px 4px;flex:auto;font-weight:500;min-height:31px}
+.choice button[aria-pressed=true]{color:var(--accent);font-weight:650;background:#fff;border-color:#d5e0e5;box-shadow:0 1px 2px #213e5110}.key{min-width:0}.key select{width:100%;padding:0 12px;height:40px;background:white;border:1px solid #c4d1d9;border-radius:8px;text-overflow:ellipsis}
+.fine{display:flex;align-items:center;gap:9px;background:#fafcfd;border-top:1px solid #e6edf0;padding:8px 22px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.fine svg{width:15px;height:15px}.fine button{font-size:12px;color:var(--accent);padding:2px 0;margin-left:auto}.fine .sep{width:3px;height:3px;background:#99aab5;border-radius:50%}
+.result{margin:18px 0;padding:16px 20px;border:1px solid var(--line);border-radius:12px;background:var(--wash);gap:15px;color:var(--notice);--warn:#98560e;--wash:#fff7e9;--line:#f1d5a3;--notice:#71400a}
+.result[data-state=PASS]{--wash:#e7f6ef;--line:#b8e4ce;--notice:#11654a}.result[data-state=REVIEW]{--wash:#fff6e4;--line:#f1d9ab;--notice:#774805}
+.result[data-state=ERROR]{--wash:#fff0ed;--line:#f0cbc3;--notice:#912e21}.result[data-state=BUSY]{--wash:#e8f3ff;--line:#c6dcf8;--notice:#244e7a}
+.result svg{height:25px;width:25px}.result p{font-size:13px;margin-top:3px;overflow-wrap:anywhere}.result .code{margin-left:auto;font:700 12px/1.4 var(--mono);letter-spacing:1px;border:1px solid var(--line);padding:4px 9px;border-radius:6px}
+#content{display:flex;flex-direction:column;gap:18px}.compare summary{padding:16px 22px;display:flex;align-items:center;gap:11px;list-style:none}.compare summary::-webkit-details-marker{display:none}.compare summary span,.sub{font-size:13px;font-weight:400;color:var(--muted)}
+.compare summary svg{margin-left:auto;color:var(--muted);transition:transform .2s}.compare[open] summary svg{transform:rotate(180deg)}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:0 22px 18px}.sample{border:1px solid #d7e1e7;border-radius:10px;overflow:hidden;min-width:0;background:#fbfcfd}
+.sample.chosen{border-color:#6ca99f;box-shadow:0 0 0 1px #6ca99f}.sample .title{padding:12px 15px;border-bottom:1px solid #e5ecef;background:#fff;gap:7px}
+.sample b{font:700 16px/1.5 var(--mono)}.sample .row{gap:9px;flex-wrap:wrap}.valid{font-size:12px;color:var(--accent);font-weight:500;display:inline-flex;align-items:center;gap:4px}.valid:before{content:"";background:currentColor;width:6px;height:6px;border-radius:50%}.invalid{color:#ae4034}
+.sample button{color:var(--accent);font-size:13px;padding:7px 11px;border-color:#bbd7d2}.sample.chosen button{background:var(--soft);border-color:transparent;opacity:1}.sample pre{font:14px/1.85 var(--mono);height:167px;overflow:auto;tab-size:4;padding:10px 15px 12px;color:#193950;unicode-bidi:plaintext}
+.sample pre span{display:block;min-height:1.85em}.sample pre span:before{content:attr(data-n);display:inline-block;min-width:2ch;text-align:right;color:#8395a4;margin-right:15px;user-select:none}
+.note{padding:0 22px 17px;font-size:13px;color:var(--muted)}.titleBlock{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.preview .title{padding:16px 22px;flex-wrap:wrap}.tabs{display:flex;align-items:center;gap:7px}
+.tabs button,.pager button{font-size:13px;padding:7px 11px;font-weight:500}.tabs button[aria-pressed=true]{border-color:#aacfc5;background:#edf8f4;color:var(--accent);font-weight:600}
+.scroll{overflow:auto;max-height:580px}.scroll table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;text-align:left}
+th,td{padding:11px 16px;border-bottom:1px solid #e6ecef;min-width:108px;max-width:285px;vertical-align:top;overflow-wrap:anywhere;white-space:pre-wrap;unicode-bidi:plaintext}th{background:#f2f6f8;color:#475d70;position:sticky;top:0;z-index:1;font-weight:600;border-top:1px solid #e3eaee}
+th:first-child,td:first-child{padding-left:22px;min-width:64px;width:68px;color:#657c8e}td:first-child,td.k{font-family:var(--mono);font-variant-numeric:tabular-nums}th.k{color:var(--accent)}th.k:after{content:"编码列";display:inline-block;font:500 11px/1.5 "Microsoft YaHei",sans-serif;padding:1px 5px;background:#dcefe9;border-radius:4px;margin-left:6px}
+td.k{background:#f4fbf8}tr.flagged td.k{color:#874906;background:#fff8eb}.risk{min-width:240px;max-width:420px;width:35%;padding-right:22px}.issue{color:#944907;display:flex;gap:7px;align-items:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}.issue+.issue{margin-top:4px}.issue:before{content:"";width:5px;height:5px;border-radius:50%;background:#d68728;flex:none;margin-top:.55em}
+.quiet{font-size:13px;color:#738899}.empty{padding:24px;text-align:center;color:var(--muted);border-block:1px solid var(--edge)}
+.pager{padding:12px 22px;color:var(--muted);font-size:13px}.pager .row{gap:8px}.global{padding:13px 22px;background:#fff9f0;border-top:1px solid #f0d9b4}
+.foot{padding:18px 0 28px;color:var(--muted);font-size:12px;flex-wrap:wrap}.foot .row{gap:6px}.foot svg{width:15px;height:15px}
+.drag{position:fixed;inset:14px;background:#f3fcf9f5;border:3px dashed #278676;border-radius:18px;z-index:10;pointer-events:none;color:var(--accent);display:grid;place-items:center;font-size:23px;font-weight:600}
+dialog{max-width:min(560px,92vw);max-height:88vh;border:0;border-radius:16px;background:white;color:inherit;padding:24px;box-shadow:0 14px 45px #0f263c40}
+dialog::backdrop{background:#10263c65}dialog .title{margin-bottom:12px}dialog .title button{padding:5px}dialog p{margin:13px 0;color:#4e6376}dialog b{color:var(--ink)}dialog ul{padding-left:22px;max-height:160px;overflow:auto;color:#4e6376}dialog li{margin-top:4px}dialog .primary{margin-top:4px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.examples{display:flex;align-items:center;gap:15px;margin-left:auto}.examples button.text{margin-left:0}.examples button:enabled:hover{text-decoration:underline}
+.witness{margin:0 22px 10px;display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.witness code{font:13px/1.45 var(--mono);padding:2px 6px;background:#f1f5f7;color:#324d61;border-radius:5px;white-space:pre-wrap}
+@media(max-width:1000px){.wrap{width:calc(100% - 40px)}.setup{grid-template-columns:1.1fr 1fr;gap:14px 24px}.file{grid-column:1/-1;border:0;border-bottom:1px solid #e4ecef;padding:0 0 14px}.pair{gap:12px}.sample .row{gap:6px}.sample .title{padding:10px 12px}}
+@media(max-width:720px){.wrap{width:calc(100% - 28px)}.brand{font-size:19px;gap:7px}.brand svg{width:31px;height:31px}.brand b{font-size:14px}.bar{height:57px}.help{margin:0;padding:0;border:0}.bar>.row{gap:5px}.help button{font-size:0;gap:0}.help svg{width:20px;height:20px}.privacy{font-size:12px}.privacy svg{width:14px;height:14px}
+main{padding-top:20px}.top{align-items:flex-start;flex-wrap:wrap;margin-bottom:16px}.top h1{font-size:23px}.top p{font-size:13px}.top button{padding:9px 12px;font-size:13px}.setup{padding:15px 14px;gap:13px;grid-template-columns:minmax(0,1fr)}.file{gap:8px}.fileName{gap:8px}.badgeIcon{width:35px;height:39px}.badgeIcon svg{width:21px}.fileInfo strong{font-size:14px}.actions button{padding:9px}.fine{padding:9px 14px;gap:6px}.fine .formats,.fine .sep,.fine svg{display:none}
+.result{margin:14px 0;padding:13px;align-items:flex-start;gap:10px}.result .code{display:none}.result svg{width:21px;height:21px;margin-top:2px}.result h2,h2,summary{font-size:16px}
+.pair{grid-template-columns:minmax(0,1fr);padding:0 13px 14px}.compare summary{padding:13px;gap:8px}.compare summary span{font-size:12px}.note{padding:0 14px 13px}.sample pre{height:124px;font-size:13px}.sample b{font-size:15px}.sample .title{padding:8px 10px}.sample button{padding:6px 8px}
+.preview .title,.pager,.global{padding:13px 14px}.pager{flex-wrap:wrap;gap:9px}.pager button{padding:7px}.titleBlock{gap:5px 10px}.foot{gap:5px}.scroll table{font-size:12px}th,td{padding:10px;min-width:83px}th:first-child,td:first-child{padding-left:12px;min-width:50px}.scroll .risk{min-width:180px}.sub{font-size:12px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap bar">
+  <div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true" style="stroke:none"><rect x="1" y="2" width="26" height="28" rx="7" fill="#163a56"/><rect x="9" y="7" width="26" height="28" rx="7" fill="#087468"/><path d="M7 10h13M7 15h5" stroke="#a0e0cf" stroke-width="2.4"/><path d="m15.5 22 4.4 4.1 9-10.3" stroke="#fff" stroke-width="3"/></svg>双读 <b>TwinRead</b></div>
+  <div class="row">
+   <span class="privacy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>文件不上传</span>
+   <div class="help"><button id="guide" class="text" aria-label="检查说明" title="检查说明"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.65 2.65 0 1 1 3.8 2.4Q12 12 12 13.5M12 17h.01"/></svg>检查说明</button></div>
+  </div>
+ </div>
+</header>
+<main class="wrap">
+ <div class="top">
+  <div><h1>商品表预检</h1><p>对照两种中文编码，找出导入前需要核对的商品编码。</p></div>
+  <button id="export" class="primary" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>导出 JSON 报告</button>
+ </div>
+ <section class="panel" aria-label="文件与检查设置">
+  <div class="setup">
+   <div class="file">
+    <div class="fileName">
+     <div class="badgeIcon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-7-7Z"/><path d="M13 2v7h7M8 13h8M8 17h8M11 13v4"/></svg></div>
+     <div class="fileInfo"><div class="row"><strong id="filename" dir="auto">商品清单.csv</strong><span class="example" id="example">示例</span></div><p class="meta" id="bytes"></p></div>
+    </div>
+    <div class="actions">
+     <button id="choose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v1M3 8v10a2 2 0 0 0 2 2h13q1.5 0 2-2l2-7H7l-3 8"/></svg>选择文件</button>
+     <input type="file" accept=".csv,text/csv" id="picker" hidden>
+    </div>
+   </div>
+   <fieldset id="enc"><legend>文件编码</legend><div class="choice">
+    <button data-enc="auto" aria-pressed="true">自动判断</button><button data-enc="utf-8" aria-pressed="false">UTF-8</button><button data-enc="gb18030" aria-pressed="false">GB18030</button>
+   </div></fieldset>
+   <div class="key"><label for="key">商品编码列</label><select id="key" disabled><option>待确认文件编码</option></select></div>
+  </div>
+  <div class="fine"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v5q0 2 2 2h12q2 0 2-2v-5M12 3v12m-5-5 5 5 5-5"/></svg><span class="formats">可直接将 CSV 文件拖入页面</span><span class="sep"></span><span>单个 CSV 上限 2 MiB · 1 万行 · 50 列</span><div class="examples"><button class="text" id="demo" hidden>商品表示例</button><button class="text" id="counter">21 字节反例</button></div></div>
+ </section>
+ <section class="result" id="status" data-state="BUSY" role="status" aria-atomic="true">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path id="mark" d="M12 7v6m0 4h.01"/></svg>
+  <div><h2 id="verdict">正在准备示例</h2><p id="reason"></p></div><span class="code" id="code"></span>
+ </section>
+ <div id="content">
+  <details id="compare" class="panel compare" hidden open>
+   <summary>编码对照<span>原文片段 · 最多 400 字</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+   <div class="pair" id="pair"></div>
+   <div class="witness" id="witness" hidden><span id="where"></span><code id="hex"></code></div>
+   <p class="note" id="hint"></p>
+  </details>
+  <section class="panel preview" id="preview" hidden aria-label="商品表预览">
+   <div class="title">
+    <div class="titleBlock"><h2>数据预览</h2><span class="sub" id="summary"></span></div>
+    <div class="tabs" role="group" aria-label="预览筛选">
+     <button id="all" aria-pressed="true">全部</button><button id="risks" aria-pressed="false">仅看风险</button>
+    </div>
+   </div>
+   <div class="global" id="globals" hidden></div>
+   <div class="scroll" id="scroll" tabindex="0" aria-label="横向滚动查看其余列">
+    <table id="table"><caption class="sr">原始字段及逐条风险提示</caption><thead id="head"></thead><tbody id="body"></tbody></table>
+    <p class="empty" id="empty" hidden></p>
+   </div>
+   <div class="pager"><span id="range" aria-live="polite"></span><div class="row" id="pages"><button id="prev">上一页</button><span id="page"></span><button id="next">下一页</button></div></div>
+  </section>
+ </div>
+ <footer class="foot"><div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9h.01"/></svg>只在本机检查，不改写原文件。</div><span>报告可能含字段名和风险详情，分享前请核对。</span></footer>
+ <noscript>请在启用 JavaScript 的现代浏览器中打开此文件。</noscript>
+</main>
+<div id="drop" class="drag" hidden>松开以检查 CSV 文件</div>
+<dialog id="explain" aria-labelledby="explainTitle">
+ <div class="title"><h2 id="explainTitle">怎样检查一份商品表</h2><button id="close" class="text" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+ <p><b>1　选择 CSV 文件</b><br>第一条记录应为表头，字段用英文逗号分隔。Excel 工作簿请先另存为 CSV。原始商品编码应保留为文本，已丢失的前导零或长数字精度无法从文件中恢复。</p>
+ <p><b>2　确认中文是否正确</b><br>同一份文件可能被两种编码成功读取。请核对表头和熟悉的商品名，拿不准时向文件来源方确认。示例采用无 BOM 的 UTF-8，可先选它体验后续检查。</p>
+ <p><b>3　选择实际存放商品编码的列</b><br>预览从第 2 条记录开始编号，带换行的单元格仍属于同一条记录。选择“仅看风险”定位异常，整表提示单独显示。通过检查也请按目标系统要求核对。</p>
+ <p><b>为什么不能根据 PASS 反推编码？</b><br>打开“21 字节反例”，分别选用 UTF-8 和 GB18030。前者读到的 é 和 É 转大写后相同，后者读到的是茅和脡，冲突消失。编码选错也可能通过检查。</p>
+ <p><b>4　保存报告</b><br>JSON 供复核使用，不包含完整数据行或编码对照片段。报告仍可能含敏感信息，请妥善保管。修改源表后，可重新选择同一文件检查。</p>
+ <button id="gotit" class="primary">知道了</button>
+</dialog>
+<script>// TwinRead 1.0 · shared by the browser and the reproducible Node examples.
+globalThis.TwinRead = (() => {
+  'use strict';
+  const encodings = ['utf-8','gb18030'];
+  const fold = s => s.normalize('NFKC').trim().toUpperCase();
+  const invisible = /[\u0000-\u001f\u007f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\ufffd]/u;
+
+  // Record numbers are logical. A quoted CRLF stays in its original field.
+  function parse(s) {
+    const out = [];
+    let rec = [], val = '', quoted = false, closed = false;
+    const fail = t => { throw new Error('记录 ' + (out.length+1) + '：' + t); };
+    function field() {
+      if(rec.length >= 50) fail('超过 50 列。');
+      rec.push(val); val = ''; closed = false;
+    }
+    function record() {
+      field();
+      if(out.length > 10000) fail('超过 10,000 条数据。');
+      if(out.length && rec.length !== out[0].length) fail('列数与表头不符。');
+      out.push(rec); rec = [];
+    }
+    for(let i=0; i<s.length; i++) {
+      const c = s[i];
+      if(quoted) {
+        if(c !== '"') val += c;
+        else if(s[i+1] === '"') { val += '"'; i++; }
+        else { quoted = false; closed = true; }
+      } else if(c === ',') field();
+      else if(c === '\r' || c === '\n') {
+        record();
+        if(c === '\r' && s[i+1] === '\n') i++;
+      } else if(closed) fail('结束引号后应接逗号或换行。');
+      else if(c === '"') {
+        if(val) fail('非引号字段中出现双引号。');
+        quoted = true;
+      } else val += c;
+      if(val.length > 32768) fail('单元格超过 32,768 个 UTF-16 代码单元。');
+    }
+    if(quoted) fail('引号未配对。');
+    if(rec.length || val || closed) record();
+    if(out.length < 2 || out[0].length < 2) fail('请提供逗号分隔的多列表头和至少一条数据。');
+    const names = out[0].map(fold);
+    if(names.some(x => !x || invisible.test(x)) || new Set(names).size !== names.length)
+      throw new Error('表头有空白、不可见字符或归一化后重名的列。');
+    return out;
+  }
+
+  function inspect(bytes,{encoding='auto', key=0}={}) {
+    if(!(bytes instanceof Uint8Array)) throw new TypeError('需要 Uint8Array 字节输入。');
+    if(!['auto',...encodings].includes(encoding)) throw new Error('未知编码。');
+    const r = {decision:'HOLD',encoding:null,reason:'',candidates:[],header:[],rows:[],findings:[],rules:[]};
+    function stop(rule,reason) {
+      r.rules.push(rule);
+      r.reason = reason;
+      r.findings.push({code:rule,row:0,message:reason});
+      return r;
+    }
+    if(!bytes.length || bytes.length>2097152) return stop('filebounds','文件为空或超过 2 MiB。');
+    if(bytes.includes(0) || (bytes[0]===255 && bytes[1]===254) || (bytes[0]===254 && bytes[1]===255))
+      return stop('filebounds','疑似 UTF-16 或二进制输入，请从源系统重新导出 CSV。');
+    const bom = bytes[0]===239 && bytes[1]===187 && bytes[2]===191;
+    const body = bom ? bytes.subarray(3) : bytes;
+    const dec = {};
+    for(const label of encodings) {
+      let text;
+      const decoder = new TextDecoder(label,{fatal:true,ignoreBOM:true});
+      try { text = decoder.decode(body); } catch { text = null; }
+      dec[label] = text;
+      r.candidates.push({encoding:label,valid:text!==null,preview:text?.slice(0,400)??''});
+    }
+    const u = dec['utf-8'], g = dec.gb18030;
+    const split = u!==null && g!==null && u!==g;
+    if(split) {
+      // Before the first differing code point, both strings have an equal prefix.
+      let at=0;
+      while(at<u.length && u[at]===g[at]) at++;
+      const byteOffset = new TextEncoder().encode(u.slice(0,at)).length + (bom?3:0);
+      r.witness = {byteOffset, hex:Array.from(bytes.slice(byteOffset,byteOffset+12),
+          b=>b.toString(16).padStart(2,'0')).join(' ')};
+      if(at>280) for(const c of r.candidates) c.preview='…'+dec[c.encoding].slice(at-60,at+300);
+    }
+    if(bom && (encoding==='gb18030' || u===null))
+      return stop('bomconflict','UTF-8 标记与指定编码或文件内容冲突，请向提供方核实。');
+    let chosen = encoding;
+    if(encoding!=='auto') {
+      if(dec[encoding]===null) return stop('decodefault','指定的编码无法严格解码，请检查原始导出。');
+      r.rules.push('explicitchoice');
+    } else if(bom) {
+      chosen='utf-8'; r.rules.push('signedinput');
+    } else if(split) {
+      return stop('dualvalid','两种编码均可读取，内容不同。首处分歧位于字节偏移 '+r.witness.byteOffset+'（从 0 起）。请核实源系统的导出编码后再选择。');
+    } else if(u===null && g===null) return stop('decodefault','两种编码都无法完整读取，请重新导出。');
+    else if(u===g) {
+      chosen = bytes.every(x=>x<128) ? 'ascii' : 'utf-8';
+      r.rules.push('sameoutput');
+    } else {
+      chosen = u===null ? 'gb18030' : 'utf-8';
+      r.rules.push('singlevalid');
+    }
+    r.encoding = chosen;
+    const text = chosen==='ascii' ? u : dec[chosen];
+    if(text.includes('\ufffd') || text.includes('\ufeff'))
+      return stop('decodefault','发现替代字符或内嵌文件标记，原始内容可能已损坏或拼接。');
+    try { [r.header,...r.rows]=parse(text); }
+    catch(e) { return stop('recordshape',e.message); }
+    if(!Number.isInteger(key) || key<0 || key>=r.header.length)
+      return stop('recordshape','请选择文件中存在的商品编码列。');
+    const seen = new Map(), groups = new Map();
+    function flag(code,row,message) { r.findings.push({code,row,message}); }
+    r.rows.forEach((cells,i)=>{
+      const row = i+2, id=cells[key], k=fold(id);
+      if(!k) { flag('blankkey',row,'商品编码缺失，需从源表补齐。'); return; }
+      if(invisible.test(id) || id.trim()!==id || id.normalize('NFKC')!==id)
+        flag('keyform',row,'编码含空白、不可见字符或兼容字符，请核对原文。');
+      if(/^0[0-9]+$/.test(k) || /^[0-9]{16,}$/.test(k) || /^[+-]?(?:\d+\.?\d*|\.\d+)E[+-]?\d+$/.test(k))
+        flag('textonly',row,'存在前导零、长数字或科学计数形式，请按文本核对原始编码。');
+      if(!seen.has(id)) seen.set(id,[]);
+      seen.get(id).push(row);
+      if(!groups.has(k)) groups.set(k,new Set());
+      groups.get(k).add(id);
+    });
+    for(const [id,rows] of seen) {
+      const group=groups.get(fold(id));
+      if(rows.length>1) for(const row of rows)
+        flag('exactrepeat',row,'相同编码出现 '+rows.length+' 次，另见记录 '+(row===rows[0]?rows[1]:rows[0])+'。');
+      if(group.size>1) {
+        const it=group.values();
+        let other=it.next().value;
+        if(other===id) other=it.next().value;
+        for(const row of rows)
+          flag('foldcollision',row,'原文不同，统一字符形式、去除两端空白并转大写后与记录 '+seen.get(other)[0]+' 相同，请勿自动合并。');
+      }
+    }
+    r.findings.sort((a,b)=>a.row-b.row);
+    r.rules.push(...new Set(r.findings.map(f=>f.code)));
+    r.decision=r.findings.length?'REVIEW':'PASS';
+    if(!r.findings.length) r.rules.push('clearcheck');
+    r.reason=(encoding!=='auto'?'按手动指定的编码读取。':bom?'已识别 UTF-8 标记。':u===g?'两种解码得到相同文本。':'仅一种候选编码能严格读取，仍请核对源文件。')+
+      (r.findings.length?'请复核下列编码风险，数据未改写。':'本次检查未发现编码列异常，请按目标系统要求复核。');
+    return r;
+  }
+  return Object.freeze({inspect});
+})();
+</script>
+<script>
+(() => {
+ 'use strict';
+ const el=id=>document.getElementById(id);
+ const create=(tag,text,cls)=>{
+   const node=document.createElement(tag);
+   if(text!=null) node.textContent=text;
+   if(cls) node.className=cls;
+   return node;
+ };
+ const names={'utf-8':'UTF-8','gb18030':'GB18030','ascii':'ASCII',auto:'自动判断'};
+ const LIMIT=2*1024*1024, PER=25;
+ const demoCSV='SKU,名称,库存\r\n0001,牛奶,10\r\n０００１,茶叶,3\r\nA02,饼干,5\r\nA02,果汁,8\r\n123456789012345678,咖啡,2\r\n,牛奶,7\r\nA03,苹果,15\r\n';
+ const counterCSV='sku,qty\r\né,3\r\nÉ,5\r\n';
+ let bytes, source, example, counter=false, report, generation=0, encoding='auto', key=0, onlyRisk=false, page=0, checkedAt;
+ let issues, flagged, allRows, globals;
+ function message(state,title,detail){
+   el('status').dataset.state=state;
+   el('verdict').textContent=title;
+   el('reason').textContent=detail||'';
+   el('code').textContent=state;
+   el('mark').setAttribute('d',state==='PASS'?'m7.8 12 3 3 5.8-6.2':'M12 7v6m0 4h.01');
+ }
+ function unavailable(keyLabel){
+   report=null;
+   el('export').disabled=true;
+   el('compare').hidden=true;
+   el('preview').hidden=true;
+   el('key').disabled=true;
+   el('key').replaceChildren(new Option(keyLabel,'0'));
+   for(const id of ['pair','head','body','globals']) el(id).replaceChildren();
+   issues=new Map(); flagged=[]; allRows=[]; globals=[];
+ }
+ function failure(detail){
+   unavailable('暂不可选');
+   el('demo').hidden=false;
+   message('ERROR','无法完成检查',detail);
+ }
+ function setEncodingButtons(){
+   for(const b of el('enc').querySelectorAll('[data-enc]')) b.setAttribute('aria-pressed',String(b.dataset.enc===encoding));
+ }
+ function renderComparisons(reopen){
+   el('pair').replaceChildren();
+   el('compare').hidden=!report.candidates.length;
+   if(reopen) el('compare').open=report.decision==='HOLD'||counter;
+   const both=report.candidates.length===2 && report.candidates.every(c=>c.valid);
+   el('hint').textContent=both
+    ? '两种编码都能解码。请对照表头和商品名称，确认中文与原始资料一致。'
+    : '请核对能正常读取的片段。如果两种编码都不正确，请向来源方索取 UTF-8 格式的 CSV。';
+   if(counter) el('hint').textContent='同一份文件在 UTF-8 下读作 é 和 É，转大写后冲突。在 GB18030 下读作茅和脡，冲突消失。不能根据 PASS 反推编码。';
+   else if(example) el('hint').textContent+=' 示例用 UTF-8 保存，选择 UTF-8 可继续查看商品编码风险。';
+   el('witness').hidden=!report.witness;
+   el('where').textContent=report.witness?'首处分歧 · 字节偏移 '+report.witness.byteOffset+'（从 0 起）':'';
+   el('hex').textContent=report.witness?.hex||'';
+   for(const c of report.candidates){
+     const chosen=c.valid && c.encoding===report.encoding;
+     const box=create('section',null,chosen?'sample chosen':'sample');
+     const title=create('div',null,'title'), row=create('div',null,'row');
+     const name=names[c.encoding]||c.encoding;
+     row.append(create('b',name),create('span',c.valid?'可解码':'解码失败',c.valid?'valid':'valid invalid'));
+     const use=create('button',chosen?'使用中':c.valid?'选用 '+name:'不可用');
+     use.disabled=!c.valid||chosen;
+     use.addEventListener('click',()=>chooseEncoding(c.encoding));
+     title.append(row,use);
+     const pre=create('pre');
+     pre.setAttribute('aria-label',name+' 解码片段');
+     pre.tabIndex=0;
+     if(c.preview){
+       const lines=c.preview.replace(/\r\n?/g,'\n').split('\n');
+       if(!lines.at(-1)) lines.pop();
+       lines.forEach((s,i)=>{const line=create('span',s);line.dataset.n=i+1;pre.append(line)});
+     }else pre.textContent=c.valid?'无可预览的内容':'无法按此编码完整读取。';
+     box.append(title,pre);
+     el('pair').append(box);
+   }
+ }
+ function issueLine(item){
+   return create('div',item.message,'issue');
+ }
+ function renderPage(){
+   const ids=onlyRisk?flagged:allRows;
+   const start=page*PER,end=Math.min(start+PER,ids.length);
+   el('all').setAttribute('aria-pressed',String(!onlyRisk));
+   el('risks').setAttribute('aria-pressed',String(onlyRisk));
+   el('table').hidden=!ids.length;
+   el('empty').hidden=!!ids.length;
+   el('empty').textContent=onlyRisk?'没有带逐条风险提示的记录。':'文件中没有数据记录。';
+   const content=document.createDocumentFragment();
+   for(const idx of ids.slice(start,end)){
+     const list=issues.get(idx+2)||[];
+     const tr=create('tr',null,list.length?'flagged':'');
+     tr.append(create('td',String(idx+2)));
+     const row=report.rows[idx];
+     for(let col=0;col<report.header.length;col++){
+       const value=row[col]??'';
+       const td=create('td',null,col===key?'k':'');
+       if(value==='') td.append(create('span','（空）','quiet'));
+       else td.textContent=value;
+       tr.append(td);
+     }
+     const td=create('td',null,'risk');
+     if(!list.length) td.append(create('span','—','quiet'));
+     else list.forEach(item=>td.append(issueLine(item)));
+     tr.append(td);content.append(tr);
+   }
+   el('body').replaceChildren(content);
+   el('scroll').scrollTop=0;
+   el('range').textContent=ids.length?'显示第 '+(start+1)+'–'+end+' 条，共 '+ids.length+' 条':'共 0 条';
+   el('pages').hidden=ids.length<=PER;
+   el('page').textContent=(page+1)+' / '+Math.ceil(ids.length/PER);
+   el('prev').disabled=page===0;
+   el('next').disabled=end>=ids.length;
+ }
+ function renderData(){
+   issues=new Map();globals=[];
+   report.findings.forEach(item=>{
+     if(item.row<2||item.row>report.rows.length+1){globals.push(item);return}
+     if(!issues.has(item.row)) issues.set(item.row,[]);
+     issues.get(item.row).push(item);
+   });
+   allRows=report.rows.map((_,i)=>i);
+   flagged=allRows.filter(i=>issues.has(i+2));
+   const hasColumns=report.header.length>0;
+   el('preview').hidden=!hasColumns;
+   el('globals').hidden=!globals.length;
+   el('globals').replaceChildren(...globals.map(issueLine));
+   el('summary').textContent=[names[report.encoding],hasColumns?report.header.length+' 列':'',report.findings.length+' 项提示'].filter(Boolean).join(' · ');
+   el('all').textContent='全部 '+allRows.length;
+   el('risks').textContent='仅看风险 '+flagged.length;
+   const tr=create('tr');
+   tr.append(create('th','记录'));
+   report.header.forEach((h,i)=>tr.append(create('th',h||'（空表头）',i===key?'k':'')));
+   tr.append(create('th','风险提示','risk'));
+   el('head').replaceChildren(tr);
+   el('scroll').scrollLeft=0;
+   page=0;onlyRisk=false;renderPage();
+ }
+ function inspect(reopen=true){
+   if(!bytes) return;
+   setEncodingButtons();
+   try{
+     report=TwinRead.inspect(bytes,{encoding,key});
+     checkedAt=new Date().toISOString();
+     const fields=report.header;
+     el('key').disabled=!fields.length;
+     if(fields.length){
+       el('key').replaceChildren(...fields.map((name,i)=>new Option((i+1)+' · '+(name||'空表头'),String(i))));
+       el('key').value=String(key);
+     }else el('key').replaceChildren(new Option(report.encoding?'暂不可选':'待确认文件编码','0'));
+     const ambiguous=report.decision==='HOLD'&&!report.encoding&&report.candidates.filter(c=>c.valid).length===2;
+     const titles={HOLD:ambiguous?'请先确认文件编码':'检查暂停',REVIEW:'有风险需要核对',PASS:'当前规则检查通过'};
+     const warning=report.witness&&report.decision==='PASS'?' 不能根据 PASS 反推编码。':'';
+     message(report.decision,titles[report.decision],report.reason+warning);
+     renderComparisons(reopen);
+     renderData();
+     el('export').disabled=false;
+   }catch(e){failure(e.message||'请重新选择 CSV 文件。')}
+ }
+ function chooseEncoding(next){
+   if(!bytes||encoding===next) return;
+   encoding=next;key=0;inspect();
+ }
+ function begin(name,size,isExample,isCounter=false){
+   generation++;
+   bytes=null;source=name;example=isExample;counter=isCounter;
+   encoding='auto';key=0;setEncodingButtons();
+   el('filename').textContent=name;
+   el('filename').title=name;
+   el('example').hidden=!example;
+   el('demo').hidden=example&&!counter;
+   el('counter').hidden=counter;
+   el('bytes').textContent=(size<1024?size+' B':size<1048576?(size/1024).toFixed(1)+' KiB':(size/1048576).toFixed(2)+' MiB')+' · '+(example?'内置样本':'本地文件');
+   el('enc').disabled=true;
+   unavailable('正在读取');
+   message('BUSY','正在本机检查','');
+   return generation;
+ }
+ function demo(isCounter=false){
+   const data=new TextEncoder().encode(isCounter?counterCSV:demoCSV);
+   begin(isCounter?'21 字节反例.csv':'商品清单.csv',data.byteLength,true,isCounter);
+   bytes=data;el('enc').disabled=false;inspect();
+ }
+ async function accept(files){
+   if(!files.length) return;
+   const file=files[0],token=begin(file.name,file.size,false);
+   if(files.length!==1){failure('请一次只拖入一个 CSV 文件。');return}
+   if(!/\.csv$/i.test(file.name)){failure('仅支持 .csv 文件。请将工作簿另存为 CSV 后重试。');return}
+   if(file.size>LIMIT){failure('文件超过 2 MiB。请保留表头，拆分后分别检查。跨文件的重复编码需另行核对。');return}
+   try{
+     const data=new Uint8Array(await file.arrayBuffer());
+     if(token!==generation) return;
+     bytes=data;el('enc').disabled=false;inspect();
+   }catch(e){if(token===generation) failure('文件读取失败，请检查文件是否仍在原位置并重新选择。')}
+ }
+ function download(){
+   if(!report||!bytes) return;
+   const exportData={
+     tool:'TwinRead',checkedAt,sample:example,bytes:bytes.byteLength,
+     firstDivergenceByteOffset:report.witness?.byteOffset??null,
+     decision:report.decision,reason:report.reason,requestedEncoding:encoding,encoding:report.encoding,
+     candidates:report.candidates.map(c=>({encoding:c.encoding,valid:c.valid})),
+     key:report.header.length?key:null,keyColumn:report.header.length?key+1:null,
+     header:report.header,rowCount:report.header.length?report.rows.length:null,
+     affectedRows:flagged.length,findings:report.findings,rules:report.rules
+   };
+   const blob=new Blob([JSON.stringify(exportData,null,2)],{type:'application/json;charset=utf-8'});
+   const a=create('a'),url=URL.createObjectURL(blob);
+   a.download=source.replace(/\.csv$/i,'')+'-TwinRead-'+report.decision+'.json';
+   a.href=url;document.body.append(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ el('choose').onclick=()=>el('picker').click();
+ el('picker').onchange=e=>{accept(e.target.files);e.target.value=''};
+ el('demo').onclick=()=>demo();
+ el('counter').onclick=()=>demo(true);
+ el('guide').onclick=()=>el('explain').showModal();
+ for(const id of ['close','gotit']) el(id).onclick=()=>el('explain').close();
+ el('export').onclick=download;
+ el('key').onchange=e=>{key=Number(e.target.value);inspect(false)};
+ for(const b of el('enc').querySelectorAll('[data-enc]')) b.onclick=()=>chooseEncoding(b.dataset.enc);
+ for(const id of ['all','risks']) el(id).onclick=()=>{onlyRisk=id==='risks';page=0;renderPage()};
+ el('prev').onclick=()=>{if(page>0){page--;renderPage()}};
+ el('next').onclick=()=>{if((page+1)*PER<(onlyRisk?flagged:allRows).length){page++;renderPage()}};
+ let depth=0;
+ function resetDrag(){depth=0;el('drop').hidden=true}
+ window.addEventListener('dragenter',e=>{
+   if(!Array.from(e.dataTransfer.types).includes('Files')) return;
+   e.preventDefault();depth++;el('drop').hidden=false;
+ });
+ window.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy'});
+ window.addEventListener('dragleave',()=>{if(--depth<=0)resetDrag()});
+ window.addEventListener('drop',e=>{e.preventDefault();resetDrag();accept(e.dataTransfer.files)});
+ window.addEventListener('blur',resetDrag);
+ demo();
+})();
+</script>
+</body>
+</html>
